@@ -9,8 +9,9 @@ Local BLE control of supported Govee LED strips from Home Assistant, with no clo
 
 ## Supported Devices
 
-All models support on/off, brightness, RGB color, color temperature, and state readback.
+All stable profiles support on/off, brightness, RGB color, color temperature, and state readback.
 
+- **H605C**: DreamView T2 · experimental basic control only · no state readback; color temperature is approximated through RGB
 - **H617A**: LED Strip · 83 scenes · 11 music modes
 - **H6199**: DreamView T1 · 240 scenes · video and music modes · advanced controls
 

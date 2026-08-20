@@ -111,6 +111,7 @@ async def test_user_step_requires_explicit_model(hass: HomeAssistant):
 
 _EM = [("SomeOtherDevice", None), ("Govee_H9999_ABCD", None), ("", None), ("ihoment_H617A_ABCD", "H617A")]
 _EM += [("Govee_H617A_ABCD", "H617A"), ("GBK_H617A_ABCD", "H617A"), ("GVH_H617A_ABCD", "H617A")]
+_EM += [("Govee_H605C_4C0D", "H605C")]
 
 
 @pytest.mark.parametrize("name,expected", _EM)
@@ -121,6 +122,7 @@ def test_extract_model(name, expected):
 @pytest.mark.parametrize(
     ("model", "expected"),
     [
+        ("H605C", set()),
         ("H617A", {"scenes", "music"}),
         ("H6199", {"video"}),
     ],

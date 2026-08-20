@@ -121,14 +121,14 @@ def test_packet_basics():
 @pytest.mark.parametrize(
     "on,h", [(True, "3301010000000000000000000000000000000033"), (False, "3301000000000000000000000000000000000032")]
 )
-@pytest.mark.parametrize("model", ["H617A", "H6199"])
+@pytest.mark.parametrize("model", ["H605C", "H617A", "H6199"])
 def test_power(on, h, model):
     pkt = proto.build_power(on, model)
     assert pkt == H(h) and len(pkt) == 20
 
 
 @pytest.mark.parametrize("val,exp", [(100, 100), (0, 0), (200, 100), (-10, 0)])
-@pytest.mark.parametrize("model", ["H617A", "H6199"])
+@pytest.mark.parametrize("model", ["H605C", "H617A", "H6199"])
 def test_brightness(val, exp, model):
     pkt = proto.build_brightness(val, model)
     assert pkt[0:2] == bytes([0x33, 0x04]) and pkt[2] == exp
@@ -154,6 +154,12 @@ def test_color():
     assert (pkt[9], pkt[10], pkt[11]) == proto.kelvin_to_rgb(4000)
     assert proto.build_color_temp(1000)[7:9] == bytes([0x07, 0xD0])  # clamped to 2000K
     assert proto.build_color_temp(12000)[7:9] == bytes([0x23, 0x28])  # clamped to 9000K
+
+
+def test_h605c_basic_colour_uses_non_segmented_legacy_frame():
+    assert proto.build_color_rgb(255, 0, 128, "H605C") == H("330502ff0080000000000000000000000000004b")
+    assert proto.build_color_rgb(300, -10, 128, "H605C")[3:6] == bytes((255, 0, 128))
+    assert proto.build_color_temp(4000, "H605C") == proto.build_color_rgb(*proto.kelvin_to_rgb(4000), model="H605C")
 
 
 def test_parse_static_write_round_trips_every_33_05_15_builder():

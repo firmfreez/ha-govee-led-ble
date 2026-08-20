@@ -223,6 +223,14 @@ def build_color_rgb(
     b: int,
     model: str = "H617A",
 ) -> bytes:
+    if model == "H605C":
+        # H605C is explicitly non-segmented in Beshelmek/govee_ble_lights.  Its basic RGB write
+        # uses the older manual-colour body rather than the H617A/H6199 0x15 segment-mask body.
+        return build_packet(
+            COMMAND_HEADER,
+            COLOR_PACKET_TYPE,
+            [0x02, _clamp(r, 0, 255), _clamp(g, 0, 255), _clamp(b, 0, 255)],
+        )
     return build_segment_color(ALL_SEGMENTS, r, g, b, model)
 
 
@@ -240,6 +248,10 @@ def kelvin_to_rgb(kelvin: int) -> tuple[int, int, int]:
 
 def build_color_temp(kelvin: int, model: str = "H617A") -> bytes:
     k = _clamp(kelvin, 2000, 9000)
+    if model == "H605C":
+        # There is no independently evidenced H605C native-white BLE frame yet.  Preserve basic
+        # HA colour-temperature control by approximating it through the captured manual RGB path.
+        return build_color_rgb(*kelvin_to_rgb(k), model=model)
     return _build_generated_colour_temperature(k, kelvin_to_rgb(k), model)
 
 

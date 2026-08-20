@@ -78,6 +78,12 @@ _H6199_MUSIC_MODES = ("energetic", "rhythm", "spectrum", "rolling")
 
 
 MODEL_PROFILES: dict[str, ModelProfile] = {
+    "H605C": ModelProfile(
+        "H605C DreamView T2 (experimental basic control)",
+        # Beshelmek/govee_ble_lights identifies H605C as a non-segmented device and sends the
+        # legacy 33 05 02 RGB command.  No H605C-attributable status replies or advanced-mode
+        # writes are available yet, so every optional capability deliberately remains disabled.
+    ),
     "H617A": ModelProfile(
         "H617A LED Strip",
         state_readable=True,

@@ -11,6 +11,8 @@ from custom_components.ha_govee_led_ble.const import (
 
 
 def test_segment_count_and_supports_segments():
+    assert MODEL_PROFILES["H605C"].segment_count == 0
+    assert not MODEL_PROFILES["H605C"].supports_segments
     assert MODEL_PROFILES["H617A"].segment_count == 15
     assert MODEL_PROFILES["H6199"].segment_count == 15
     assert MODEL_PROFILES["H617A"].supports_segments
@@ -30,10 +32,12 @@ def test_unknown_models_fail_closed():
     assert not UNSUPPORTED_PROFILE.supports_segments
     assert not UNSUPPORTED_PROFILE.supports_music_mode
     assert resolve_model("H617A-extra") == "H617A"
+    assert resolve_model("H605C_4C0D") == "H605C"
     assert resolve_model("H9999") is None
 
 
 def test_effect_family_defaults_and_options():
+    assert default_effect_families("H605C") == set()
     assert default_effect_families("H617A") == {"scenes", "music"}
     assert default_effect_families("H6199") == {"video"}
     assert effect_families_from_options("H6199", {}) == {"video"}
@@ -44,6 +48,9 @@ def test_effect_family_defaults_and_options():
 
 
 def test_model_specific_music_capabilities():
+    assert not MODEL_PROFILES["H605C"].state_readable
+    assert not MODEL_PROFILES["H605C"].supports_music_mode
+    assert not MODEL_PROFILES["H605C"].supports_video_mode
     assert MODEL_PROFILES["H617A"].music_modes == (
         "energetic",
         "rhythm",
