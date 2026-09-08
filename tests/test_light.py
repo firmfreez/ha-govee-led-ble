@@ -482,3 +482,68 @@ async def test_control_lock_keeps_failed_rollback_before_newer_colour(light, moc
 
     assert sent == [red, blue]
     assert mock_coordinator.rgb_color == (0, 0, 255)
+
+
+@pytest.mark.parametrize("mode", ["movie", "game"])
+@pytest.mark.parametrize("reset", [False, True])
+async def test_power_on_retains_video(h6199_light, mock_h6199_coordinator, mode, reset):
+    co = mock_h6199_coordinator
+    co.video_mode = mode
+    co.video_saturation = 63
+    co.video_full_screen = False
+    co.video_sound_effects = True
+    co.video_sound_effects_softness = 27
+
+    async def refresh(**kwargs):
+        if kwargs.get("expected_video_mode") and reset and co.video_mode == "off":
+            # The subsequent mode write restores the simulated device.
+            co.video_mode = mode
+            return False
+        if kwargs.get("expected_on") and not kwargs.get("expected_video_mode") and reset:
+            co.video_mode = "off"
+            co.video_saturation = 100
+        return True
+
+    co.refresh_state.side_effect = refresh
+    await h6199_light.async_turn_on(brightness=128)
+    packets = [call.args[0] for call in co.send_command.call_args_list]
+    assert packets[:2] == [proto.build_power(True, co.model), proto.build_brightness(50, co.model)]
+    if reset:
+        assert packets[2:] == [
+            proto.build_power(True, co.model),
+            proto.build_video_mode(
+                full_screen=False,
+                game_mode=mode == "game",
+                saturation=63,
+                sound_effects=True,
+                sound_effects_softness=27,
+            ),
+        ]
+    else:
+        assert len(packets) == 2
+    assert co.video_mode == mode
+    assert co.video_saturation == 63
+
+
+@pytest.mark.parametrize(
+    "kwargs", [{"rgb_color": (12, 34, 56)}, {"color_temp_kelvin": 4000}, {"effect": "Video: Game"}]
+)
+async def test_explicit_mode_overrides_retained_video(h6199_light, mock_h6199_coordinator, kwargs):
+    mock_h6199_coordinator.video_mode = "movie"
+    with patch.object(h6199_light, "_async_set_video_mode", new_callable=AsyncMock) as set_video:
+        await h6199_light.async_turn_on(**kwargs)
+    assert not any(call.kwargs.get("mode") == "movie" for call in set_video.await_args_list)
+    assert not any(
+        call.kwargs.get("expected_video_mode") == "movie"
+        for call in mock_h6199_coordinator.refresh_state.await_args_list
+    )
+
+
+def test_video_does_not_advertise_stale_white(h6199_light, mock_h6199_coordinator):
+    mock_h6199_coordinator.video_mode = "movie"
+    assert h6199_light.color_mode is ColorMode.BRIGHTNESS
+    assert h6199_light.rgb_color is None
+    assert h6199_light.color_temp_kelvin is None
+    mock_h6199_coordinator.video_mode = "off"
+    assert h6199_light.color_mode is ColorMode.RGB
+    assert h6199_light.rgb_color == (255, 255, 255)

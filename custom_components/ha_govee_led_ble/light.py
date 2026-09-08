@@ -190,12 +190,18 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
         return round(self.coordinator.brightness_pct * 255 / 100)
 
     @property
+    def color_mode(self) -> ColorMode | None:
+        if self.effect not in (None, EFFECT_OFF):
+            return ColorMode.BRIGHTNESS
+        return self._attr_color_mode
+
+    @property
     def rgb_color(self) -> tuple[int, int, int] | None:
-        return self.coordinator.rgb_color if self._attr_color_mode == ColorMode.RGB else None
+        return self.coordinator.rgb_color if self.color_mode == ColorMode.RGB else None
 
     @property
     def color_temp_kelvin(self) -> int | None:
-        return self.coordinator.color_temp_kelvin if self._attr_color_mode == ColorMode.COLOR_TEMP else None
+        return self.coordinator.color_temp_kelvin if self.color_mode == ColorMode.COLOR_TEMP else None
 
     @property
     def effect(self) -> str | None:
@@ -431,6 +437,21 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
             await self._async_turn_on(**kwargs)
 
     async def _async_turn_on(self, **kwargs: Any) -> None:
+        coordinator = self.coordinator
+        # Capture before powering on: readback can replace the retained video state.
+        retained_video: dict[str, Any] | None = None
+        if (
+            not coordinator.is_on
+            and coordinator.video_mode in ("movie", "game")
+            and not {ATTR_RGB_COLOR, ATTR_COLOR_TEMP_KELVIN, ATTR_EFFECT}.intersection(kwargs)
+        ):
+            retained_video = dict(
+                mode=coordinator.video_mode,
+                saturation=coordinator.video_saturation,
+                full_screen=coordinator.video_full_screen,
+                sound_effects=coordinator.video_sound_effects and coordinator.profile.supports_video_sound_effects,
+                sound_effects_softness=coordinator.video_sound_effects_softness,
+            )
         power_on = partial(
             self.coordinator.send_command,
             build_power(True, self.coordinator.model),
@@ -468,6 +489,17 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
                 self.coordinator._enter_static_mode()
             if ATTR_EFFECT in kwargs:
                 await self._apply_effect(str(kwargs[ATTR_EFFECT]))
+            if retained_video is not None:
+                await self._refresh_with_retry(
+                    expected_video_mode=retained_video["mode"],
+                    expected_video_saturation=retained_video["saturation"],
+                    expected_video_full_screen=retained_video["full_screen"],
+                    expected_video_sound_effects=retained_video["sound_effects"],
+                    expected_video_sound_effects_softness=(
+                        retained_video["sound_effects_softness"] if retained_video["sound_effects"] else None
+                    ),
+                    retry_command=partial(self._async_set_video_mode, **retained_video),
+                )
         self._notify_state_changed()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
